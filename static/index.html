@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Data Intelligence Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .sidebar {
+            background-color: white;
+            border-right: 1px solid #dee2e6;
+            min-height: calc(100vh - 56px);
+            max-height: calc(100vh - 56px);
+            overflow-y: auto;
+        }
+        .company-item {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .company-item:hover {
+            background-color: #f8f9fa;
+            border-left-color: #007bff;
+        }
+        .company-item.active {
+            background-color: #e3f2fd;
+            border-left-color: #007bff;
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+        .metric-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .gainer {
+            color: #28a745;
+        }
+        .loser {
+            color: #dc3545;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="fas fa-chart-line me-2"></i>
+                Stock Data Intelligence Dashboard
+            </span>
+            <div class="d-flex align-items-center">
+                <button class="btn btn-outline-light me-2" onclick="toggleComparison()">
+                    <i class="fas fa-balance-scale"></i> Compare
+                </button>
+                <div class="navbar-text text-light">
+                    <i class="fas fa-calendar me-1"></i>
+                    <span id="dataDate">Loading...</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Left Sidebar - Companies List -->
+            <div class="col-md-3 sidebar p-0">
+                <div class="p-3 border-bottom">
+                    <h5 class="mb-3">
+                        <i class="fas fa-building me-2"></i>Companies
+                    </h5>
+                    <input type="text" class="form-control" id="searchInput" placeholder="Search companies...">
+                </div>
+                
+                <div id="companiesList" class="loading">
+                    <div class="spinner"></div>
+                    <p class="mt-2">Loading companies...</p>
+                </div>
+
+                <!-- Market Overview -->
+                <div class="p-3 border-top">
+                    <h6 class="mb-3">
+                        <i class="fas fa-chart-bar me-2"></i>Market Overview
+                    </h6>
+                    <div id="marketOverview" class="loading">
+                        <div class="spinner spinner-sm"></div>
+                        <p class="small mt-1">Loading...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="col-md-9 p-4">
+                <!-- Welcome Screen -->
+                <div id="welcomeScreen" class="text-center py-5">
+                    <i class="fas fa-chart-line fa-4x text-muted mb-4"></i>
+                    <h2 class="text-muted">Welcome to Stock Dashboard</h2>
+                    <p class="text-muted">Select a company from the list to view its chart and details</p>
+                    <p class="text-muted">
+                        <strong>To compare stocks:</strong><br>
+                        1. Click "Compare" button in navbar<br>
+                        2. Select stocks from dropdown menus<br>
+                        3. Click "Compare" button to see analysis
+                    </p>
+                    <button class="btn btn-primary mt-3" onclick="toggleComparison()">
+                        <i class="fas fa-balance-scale me-2"></i>Start Comparing Stocks
+                    </button>
+                </div>
+
+                <!-- Stock Details (Hidden by default) -->
+                <div id="stockDetails" style="display: none;">
+                    <!-- Stock Header -->
+                    <div class="metric-card mb-4">
+                        <div class="row align-items-center">
+                            <div class="col-md-6">
+                                <h3 id="stockName">-</h3>
+                                <p class="text-muted mb-0" id="stockSymbol">-</p>
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <h2 id="currentPrice">-</h2>
+                                <p id="priceChange" class="mb-0">-</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Time Period Buttons -->
+                    <div class="metric-card mb-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h6>Time Period</h6>
+                            <div class="btn-group">
+                                <button class="btn btn-outline-primary btn-sm time-btn" data-days="7">7 Days</button>
+                                <button class="btn btn-primary btn-sm time-btn" data-days="30">30 Days</button>
+                                <button class="btn btn-outline-primary btn-sm time-btn" data-days="90">90 Days</button>
+                                <button class="btn btn-outline-primary btn-sm time-btn" data-days="365">1 Year</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart -->
+                    <div class="metric-card mb-4">
+                        <h6 class="mb-3">Price Chart</h6>
+                        <div class="chart-container">
+                            <canvas id="stockChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Key Metrics -->
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="metric-card">
+                                <h6>52 Week Range</h6>
+                                <p class="mb-1"><strong>High:</strong> ₹<span id="week52High">-</span></p>
+                                <p class="mb-0"><strong>Low:</strong> ₹<span id="week52Low">-</span></p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="metric-card">
+                                <h6>Volume & Volatility</h6>
+                                <p class="mb-1"><strong>Avg Volume:</strong> <span id="avgVolume">-</span></p>
+                                <p class="mb-0"><strong>Volatility:</strong> <span id="volatility">-</span>%</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="metric-card">
+                                <h6>Performance</h6>
+                                <p class="mb-1"><strong>Avg Close:</strong> ₹<span id="avgClose">-</span></p>
+                                <p class="mb-0"><strong>Days Analyzed:</strong> <span id="daysAnalyzed">-</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Comparison View (Hidden by default) -->
+                <div id="comparisonView" style="display: none;">
+                    <div class="metric-card mb-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5>
+                                <i class="fas fa-balance-scale me-2"></i>
+                                Stock Comparison
+                            </h5>
+                            <div>
+                                <div class="btn-group me-2">
+                                    <button class="btn btn-outline-primary btn-sm comparison-time-btn" data-days="7">7 Days</button>
+                                    <button class="btn btn-primary btn-sm comparison-time-btn" data-days="30">30 Days</button>
+                                    <button class="btn btn-outline-primary btn-sm comparison-time-btn" data-days="90">90 Days</button>
+                                    <button class="btn btn-outline-primary btn-sm comparison-time-btn" data-days="365">1 Year</button>
+                                </div>
+                                <button class="btn btn-outline-secondary btn-sm" onclick="clearComparison()">
+                                    <i class="fas fa-times"></i> Clear
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Stock Selection Dropdowns -->
+                        <div class="row mt-3">
+                            <div class="col-md-5">
+                                <label for="stock1Select" class="form-label">First Stock</label>
+                                <select class="form-select" id="stock1Select">
+                                    <option value="">Select first stock...</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label for="stock2Select" class="form-label">Second Stock</label>
+                                <select class="form-select" id="stock2Select">
+                                    <option value="">Select second stock...</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">&nbsp;</label>
+                                <button class="btn btn-primary w-100" onclick="runComparison()">
+                                    <i class="fas fa-chart-bar"></i> Compare
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="metric-card mb-4">
+                        <h6 class="mb-3">Comparison Chart</h6>
+                        <div class="chart-container">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="metric-card">
+                        <h6 class="mb-3">Comparison Results</h6>
+                        <div id="comparisonResults">
+                            <div class="text-center py-4">
+                                <i class="fas fa-hand-pointer fa-2x text-muted mb-3"></i>
+                                <p class="text-muted">Select two stocks and click Compare to see analysis</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js?v=2"></script>
+</body>
+</html>

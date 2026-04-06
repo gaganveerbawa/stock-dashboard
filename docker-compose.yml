@@ -1,0 +1,33 @@
+services:
+  stock-dashboard:
+    build: .
+    ports:
+      - "8000:8000"
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    volumes:
+      - ./data:/app/data
+      - ./static:/app/static
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+    restart: unless-stopped
+    container_name: stock-dashboard
+
+  data-collector:
+    build: .
+    command: python backend/data_collector.py
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    volumes:
+      - ./data:/app/data
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+    depends_on:
+      - stock-dashboard
+    profiles:
+      - data-collection
+    container_name: stock-data-collector
